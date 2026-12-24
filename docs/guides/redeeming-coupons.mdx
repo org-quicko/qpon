@@ -1,180 +1,108 @@
 ---
-title: "Integrate Coupon Code Redemptions into Your Checkout"
-sidebarTitle: "Redeeming Coupons"
-description: "Integrate Qpon redemptions into your checkout: validate the coupon code before payment and record the redemption after a successful transaction."
+title: "Redeem Coupon Codes at Checkout"
+sidebarTitle: "Redeem coupons"
+description: "Check a coupon code, calculate the discount, and record the redemption after payment. Includes the errors that your checkout must handle."
 ---
 
-Qpon's redemption flow is a two-step process: first **validate** the coupon code and retrieve the discount details, then **record** the redemption once the order is successfully placed. Separating these two API calls lets you show the customer the discount before they pay and ensures the redemption is only committed after payment succeeds.
+A checkout uses two calls. First, [check the code](/api-reference/offers/fetch-offer) and get the discount. Then, after the payment succeeds, [redeem the code](/api-reference/redemptions/redeem-coupon-code).
 
-<Warning>
-  Always record the redemption **after** a successful payment confirmation. Calling the redeem endpoint before payment processing can consume a one-time coupon code even if the order ultimately fails or is abandoned.
-</Warning>
-
----
-
-## Full checkout redemption flow
+The customer and the item must exist in Qpon. See [Sync customers and items](/guides/customers-and-items).
 
 <Steps>
-  <Step title="Customer enters a coupon code at checkout">
-    Your checkout UI accepts a coupon code string from the customer (e.g., `SAVE20`). Pass this code — along with the customer's and item's external IDs — to the offer endpoint in the next step.
-  </Step>
-
-  <Step title="Validate the code and fetch the discount">
-    Call the offer endpoint to check whether the code is valid for this customer and item combination. This endpoint returns the full offer details without consuming the code.
-
-    ```http
-    GET /api/organizations/{organization_id}/offer
-    ```
-
-    **Query parameters**
-
-    | Parameter              | Required | Description                                            |
-    | ---------------------- | -------- | ------------------------------------------------------ |
-    | `code`                 | ✓        | The coupon code string entered by the customer         |
-    | `external_customer_id` | ✓        | Your user ID for the customer (`external_id` on the customer record) |
-    | `external_item_id`     | ✓        | Your SKU/product ID for the item being purchased       |
+  <Step title="Check the code">
+    Send the code that the customer typed, with your own customer and item IDs:
 
     ```bash
-    curl "https://your-qpon-host/api/organizations/org_abc123/offer?code=SAVE20&external_customer_id=usr_456&external_item_id=prod_123" \
-      -H "x-api-key: qpk_live_xxxxxxxxxxxxxxxx" \
-      -H "x-api-secret: qps_live_yyyyyyyyyyyyyyyy"
+    curl "https://your-qpon-instance.com/api/organizations/$ORG/offer?code=SPRING20&external_customer_id=cust-2001&external_item_id=plan-pro-annual" \
+      -H "x-api-key: $QPON_API_KEY" \
+      -H "x-api-secret: $QPON_API_SECRET"
     ```
 
-    **Response**
+    The response is a [workbook](/api-reference/overview#workbook-responses) with one row. Change the row to an object:
 
-    ```json
-    {
-      "message": "Successfully fetched offer",
-      "result": {
-        "code": "SAVE20",
-        "discount_type": "percentage",
-        "discount_value": 20,
-        "discount_upto": 500,
-        "minimum_amount": 1000,
-        "max_redemption_per_customer": 1,
-        "customer_constraint": "all",
-        "item_constraint": "specific",
-        "expires_at": "2024-12-31T23:59:59.000Z",
-        "coupon_code_status": "active",
-        "external_item_id": "prod_123",
-        "external_customer_id": "usr_456"
+    ```javascript
+    const { header, rows } = response.data.sheets[0].blocks[0];
+    const offer = Object.fromEntries(header.map((name, i) => [name, rows[0][i]]));
+    // { coupon_code: "SPRING20", discount_type: "percentage", discount_value: 20,
+    //   discount_upto: 1500, minimum_amount: 1000, ... }
+    ```
+  </Step>
+
+  <Step title="Calculate the discount">
+    Qpon does not calculate the amount. Use the offer and the order value:
+
+    ```javascript
+    function calculateDiscount(offer, orderValue) {
+      if (orderValue < offer.minimum_amount) return 0;
+      if (offer.discount_type === "fixed") {
+        return Math.min(offer.discount_value, orderValue);
       }
+      const discount = (orderValue * offer.discount_value) / 100;
+      return offer.discount_upto ? Math.min(discount, offer.discount_upto) : discount;
     }
+
+    calculateDiscount(offer, 4999); // 999.8
     ```
-
-    **Key offer fields**
-
-    | Field                        | Type    | Description                                                                         |
-    | ---------------------------- | ------- | ----------------------------------------------------------------------------------- |
-    | `discount_type`              | string  | `"percentage"` — discount as a % of order value; `"fixed"` — flat currency amount  |
-    | `discount_value`             | number  | The discount magnitude (percentage points or currency units)                        |
-    | `discount_upto`              | number  | Maximum discount cap for percentage discounts (0 = no cap)                          |
-    | `minimum_amount`             | number  | Minimum order value required to apply this code                                     |
-    | `max_redemption_per_customer`| number  | Maximum number of times this customer can redeem this code                          |
-    | `expires_at`                 | string  | ISO 8601 timestamp when the code expires (`null` = never expires)                  |
-    | `coupon_code_status`         | string  | Must be `"active"` for the code to be redeemable                                   |
   </Step>
 
-  <Step title="Apply the discount in your application logic">
-    Use the offer response to calculate the final order amount before presenting it to the customer:
-
-    - **Percentage discount:** `discount = min(order_total × discount_value / 100, discount_upto)` (skip the `min` if `discount_upto` is 0)
-    - **Fixed discount:** `discount = discount_value`
-    - **Check minimum order:** Reject the code if `order_total < minimum_amount`.
-
-    Display the calculated saving to the customer on your checkout summary page.
+  <Step title="Take the payment">
+    Show the discount to the customer and take the payment. Do not redeem the code yet.
   </Step>
 
-  <Step title="Process payment">
-    Complete your normal payment flow. Only proceed to the next step after receiving a successful payment confirmation from your payment provider.
-  </Step>
-
-  <Step title="Record the redemption">
-    After a confirmed payment, call the redeem endpoint to mark the coupon code as used. This decrements the available redemption count and enforces per-customer limits.
-
-    ```http
-    POST /api/organizations/{organization_id}/coupon-codes/redeem
-    ```
-
-    **Request body**
-
-    | Field                  | Type   | Required | Description                                                     |
-    | ---------------------- | ------ | -------- | --------------------------------------------------------------- |
-    | `@entity`              | string | ✓        | Always `"org.quicko.qpon.redemption"`                           |
-    | `code`                 | string | ✓        | The coupon code string                                          |
-    | `base_order_value`     | number | ✓        | The order total before discount (in your smallest currency unit)|
-    | `discount`             | number | ✓        | The actual discount amount applied to the order                 |
-    | `external_customer_id` | string | ✓        | Your user ID for the customer                                   |
-    | `external_item_id`     | string | ✓        | Your SKU/product ID for the item                                |
-    | `external_id`          | string |          | Optional — your own order/transaction ID for reference          |
+  <Step title="Redeem the code">
+    After the payment succeeds, record the redemption:
 
     ```bash
-    curl -X POST https://your-qpon-host/api/organizations/org_abc123/coupon-codes/redeem \
+    curl -X POST https://your-qpon-instance.com/api/organizations/$ORG/coupon-codes/redeem \
+      -H "x-api-key: $QPON_API_KEY" \
+      -H "x-api-secret: $QPON_API_SECRET" \
       -H "Content-Type: application/json" \
-      -H "x-api-key: qpk_live_xxxxxxxxxxxxxxxx" \
-      -H "x-api-secret: qps_live_yyyyyyyyyyyyyyyy" \
       -d '{
         "@entity": "org.quicko.qpon.redemption",
-        "code": "SAVE20",
-        "base_order_value": 5000,
-        "discount": 1000,
-        "external_customer_id": "usr_456",
-        "external_item_id": "prod_123",
-        "external_id": "order_789"
+        "code": "SPRING20",
+        "base_order_value": 4999,
+        "discount": 999.8,
+        "external_customer_id": "cust-2001",
+        "external_item_id": "plan-pro-annual",
+        "external_id": "order-90311"
       }'
     ```
-  </Step>
 
-  <Step title="Handle the response">
-    A successful redemption returns HTTP 200:
-
-    ```json
+    ```json Response
     {
+      "code": 201,
       "message": "Successfully redemmed coupon code"
     }
     ```
 
-    If the request fails, handle the error before completing the order flow (see the error handling section below).
+    `external_id` is optional. Set it to your order ID to connect the redemption to the order.
   </Step>
 </Steps>
 
----
+<Warning>
+  Redeem each order one time only. You cannot undo a redemption. Qpon does not look for duplicates, so a second call for the same order records a second redemption.
+</Warning>
 
-## Error handling
+## Errors when you redeem
 
-The offer and redeem endpoints return structured error responses. Common failure scenarios:
+Qpon checks the rules again when you redeem a code. The code can expire or reach a limit between the two calls.
 
-| Scenario                                    | Likely HTTP status | What to do                                                          |
-| ------------------------------------------- | ------------------ | ------------------------------------------------------------------- |
-| Code does not exist                         | 404 Not Found      | Inform the customer the code is invalid                             |
-| Code is expired (`expires_at` in the past)  | 400 Bad Request    | Inform the customer the code has expired                            |
-| Code status is not `active`                 | 400 Bad Request    | Inform the customer the code is no longer available                 |
-| Customer has exhausted their per-customer limit | 400 Bad Request | Inform the customer they have already used this code                |
-| Order total is below `minimum_amount`       | 400 Bad Request    | Inform the customer the minimum order value has not been reached    |
-| Item does not match the code's item constraint | 400 Bad Request | Inform the customer the code is not valid for this product         |
+| Code | Message | Cause |
+| --- | --- | --- |
+| `400` | `Coupon code eligible for amount greater than 1000` | The order value is less than `minimum_amount` |
+| `400` | `Bad Request Exception` | A field is missing, unknown or has the wrong type |
+| `404` | `Coupon code not found` | The code does not exist or is not active |
+| `404` | `Customer not found` or `Item not found` | No record has this `external_id` |
+| `409` | `Customer is ineligible` | The code is for other customers |
+| `409` | `Item is ineligible` | The coupon does not apply to this item |
+| `409` | `Customer has already redeemed this coupon code` | The customer reached the limit for this code |
+| `409` | `Coupon code is fully redeemed` | The code reached `max_redemptions` |
+| `409` | `Campaign budget exceeded` | The [campaign budget](/concepts/campaigns#budget) is used |
+| `410` | `Coupon code is expired` | The expiry date is in the past, or a `limited` code has no expiry date |
 
-**Example error response**
+Use the status code to decide what your checkout does. The message text can change.
 
-```json
-{
-  "statusCode": 400,
-  "message": "Coupon code is not valid for this customer or item",
-  "error": "Bad Request"
-}
-```
+## Next steps
 
-**Idempotency note:** Do not call `POST .../coupon-codes/redeem` more than once for the same order. There is no built-in idempotency key — duplicate calls for the same customer and code will count as separate redemptions against the customer's limit. Use your own order state machine to ensure the redeem call is made exactly once per successfully paid order.
-
----
-
-## Per-customer redemption limits
-
-When a coupon code has `max_redemption_per_customer` set to a value greater than `0`, Qpon tracks how many times each customer has redeemed that specific code and rejects the redemption once the limit is reached.
-
-- **`max_redemption_per_customer: 1`** — classic single-use per customer (most common for promotional codes)
-- **`max_redemption_per_customer: 3`** — customer can redeem up to three times (useful for loyalty rewards)
-- **`max_redemption_per_customer: 0`** — no per-customer limit enforced
-
-The current usage count is evaluated at redemption time. If the limit has already been reached when `POST .../coupon-codes/redeem` is called, the request returns a 400 error and the redemption is not recorded.
-
-You can pre-check this before presenting the redemption option to the customer by inspecting `max_redemption_per_customer` in the offer response and comparing it against your own redemption records — or simply rely on Qpon to enforce it and handle the 400 gracefully.
+- [Show available offers on a product page](/concepts/offers#list-offers)
+- [Download redemptions as CSV](/guides/reports)

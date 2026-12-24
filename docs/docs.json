@@ -1,16 +1,74 @@
 {
   "$schema": "https://mintlify.com/docs.json",
   "name": "Qpon",
+  "description": "Open-source, self-hosted coupon management software with a dashboard, a REST API and a TypeScript client.",
   "theme": "luma",
   "colors": {
-    "primary": "#ffffff",
-    "light": "#7c7c7c",
-    "dark": "#060606"
+    "primary": "#4D5C92",
+    "light": "#B6C4FF",
+    "dark": "#4D5C92"
   },
-  "favicon": "https://media.brand.dev/e4a2ce0d-9aed-4988-9af6-a65992e4f2c7.png",
+  "favicon": "/favicon.svg",
   "logo": {
-    "light": "https://media.brand.dev/ff390636-cd31-4db1-b22e-d247b35c497a.svg",
-    "dark": "https://media.brand.dev/ff390636-cd31-4db1-b22e-d247b35c497a.svg"
+    "light": "/logo/light.svg",
+    "dark": "/logo/dark.svg"
+  },
+  "redirects": [
+    {
+      "source": "/introduction",
+      "destination": "/"
+    },
+    {
+      "source": "/api-reference/organizations",
+      "destination": "/api-reference/organizations/create-organization"
+    },
+    {
+      "source": "/api-reference/coupons",
+      "destination": "/api-reference/coupons/create-coupon"
+    },
+    {
+      "source": "/api-reference/campaigns",
+      "destination": "/api-reference/campaigns/create-campaign"
+    },
+    {
+      "source": "/api-reference/coupon-codes",
+      "destination": "/api-reference/coupon-codes/create-coupon-code"
+    },
+    {
+      "source": "/api-reference/customers",
+      "destination": "/api-reference/customers/create-customer"
+    },
+    {
+      "source": "/api-reference/items",
+      "destination": "/api-reference/items/create-item"
+    },
+    {
+      "source": "/api-reference/offers",
+      "destination": "/api-reference/offers/fetch-offer"
+    },
+    {
+      "source": "/api-reference/redemptions",
+      "destination": "/api-reference/redemptions/redeem-coupon-code"
+    }
+  ],
+  "seo": {
+    "metatags": {
+      "canonical": "https://org-quicko-qpon.mintlify.site"
+    }
+  },
+  "contextual": {
+    "options": [
+      "copy",
+      "view",
+      "chatgpt",
+      "claude",
+      "perplexity"
+    ]
+  },
+  "api": {
+    "playground": {
+      "display": "simple"
+    }
   },
   "navbar": {
     "primary": {
@@ -29,15 +87,15 @@
         "tab": "Documentation",
         "groups": [
           {
-            "group": "Get Started",
+            "group": "Get started",
             "pages": [
-              "introduction",
+              "index",
               "quickstart",
               "deployment"
             ]
           },
           {
-            "group": "Core Concepts",
+            "group": "Core concepts",
             "pages": [
               "concepts/data-model",
               "concepts/organizations",
@@ -57,7 +115,7 @@
             ]
           },
           {
-            "group": "Client SDK",
+            "group": "TypeScript client",
             "pages": [
               "sdk/overview",
               "sdk/installation",
@@ -67,7 +125,8 @@
         ]
       },
       {
-        "tab": "API Reference",
+        "tab": "API reference",
+        "openapi": "openapi.json",
         "groups": [
           {
             "group": "Overview",
@@ -77,16 +136,145 @@
             ]
           },
           {
-            "group": "Resources",
+            "group": "Organizations",
+            "icon": "building",
             "pages": [
-              "api-reference/organizations",
-              "api-reference/coupons",
-              "api-reference/campaigns",
-              "api-reference/coupon-codes",
-              "api-reference/customers",
-              "api-reference/items",
-              "api-reference/offers",
-              "api-reference/redemptions"
+              "POST /api/organizations",
+              "GET /api/organizations",
+              "GET /api/organizations/{organization_id}",
+              "PATCH /api/organizations/{organization_id}",
+              "DELETE /api/organizations/{organization_id}"
+            ]
+          },
+          {
+            "group": "Users",
+            "icon": "user",
+            "pages": [
+              "POST /api/users",
+              "POST /api/users/login",
+              "GET /api/super-admin/exists",
+              "POST /api/organizations/{organization_id}/users",
+              "GET /api/users",
+              "GET /api/organizations/{organization_id}/users",
+              "GET /api/users/{user_id}/organizations",
+              "GET /api/users/{user_id}",
+              "PATCH /api/organizations/{organization_id}/users/{user_id}",
+              "PATCH /api/organizations/{organization_id}/users/{user_id}/role",
+              "DELETE /api/organizations/{organization_id}/users/{user_id}"
+            ]
+          },
+          {
+            "group": "API keys",
+            "icon": "key",
+            "pages": [
+              "POST /api/organizations/{organization_id}/api-keys",
+              "GET /api/organizations/{organization_id}/api-keys"
+            ]
+          },
+          {
+            "group": "Coupons",
+            "icon": "tag",
+            "pages": [
+              "POST /api/organizations/{organization_id}/coupons",
+              "GET /api/organizations/{organization_id}/coupons",
+              "GET /api/organizations/{organization_id}/coupons/{coupon_id}",
+              "PATCH /api/organizations/{organization_id}/coupons/{coupon_id}",
+              "POST /api/organizations/{organization_id}/coupons/{coupon_id}/deactivate",
+              "POST /api/organizations/{organization_id}/coupons/{coupon_id}/reactivate",
+              "DELETE /api/organizations/{organization_id}/coupons/{coupon_id}",
+              "GET /api/organizations/{organization_id}/coupons/summary",
+              "GET /api/organizations/{organization_id}/coupons/{coupon_id}/summary",
+              "GET /api/organizations/{organization_id}/coupons/{coupon_id}/items",
+              "POST /api/organizations/{organization_id}/coupons/{coupon_id}/items",
+              "PATCH /api/organizations/{organization_id}/coupons/{coupon_id}/items",
+              "DELETE /api/organizations/{organization_id}/coupons/{coupon_id}/items/{item_id}"
+            ]
+          },
+          {
+            "group": "Campaigns",
+            "icon": "bullhorn",
+            "pages": [
+              "POST /api/organizations/{organization_id}/coupons/{coupon_id}/campaigns",
+              "GET /api/organizations/{organization_id}/coupons/{coupon_id}/campaigns",
+              "GET /api/organizations/{organization_id}/coupons/{coupon_id}/campaigns/{campaign_id}",
+              "PATCH /api/organizations/{organization_id}/coupons/{coupon_id}/campaigns/{campaign_id}",
+              "POST /api/organizations/{organization_id}/coupons/{coupon_id}/campaigns/{campaign_id}/deactivate",
+              "POST /api/organizations/{organization_id}/coupons/{coupon_id}/campaigns/{campaign_id}/reactivate",
+              "DELETE /api/organizations/{organization_id}/coupons/{coupon_id}/campaigns/{campaign_id}",
+              "GET /api/organizations/{organization_id}/coupons/{coupon_id}/campaigns/summary",
+              "GET /api/organizations/{organization_id}/coupons/{coupon_id}/campaigns/{campaign_id}/summary"
+            ]
+          },
+          {
+            "group": "Coupon codes",
+            "icon": "ticket",
+            "pages": [
+              "POST /api/organizations/{organization_id}/coupons/{coupon_id}/campaigns/{campaign_id}/coupon-codes",
+              "GET /api/organizations/{organization_id}/coupons/{coupon_id}/campaigns/{campaign_id}/coupon-codes",
+              "GET /api/organizations/{organization_id}/coupon-codes",
+              "GET /api/organizations/{organization_id}/coupons/{coupon_id}/campaigns/{campaign_id}/coupon-codes/{coupon_code_id}",
+              "PATCH /api/organizations/{organization_id}/coupons/{coupon_id}/campaigns/{campaign_id}/coupon-codes/{coupon_code_id}",
+              "PATCH /api/organizations/{organization_id}/coupons/{coupon_id}/campaigns/{campaign_id}/coupon-codes/{coupon_code_id}/deactivate",
+              "PATCH /api/organizations/{organization_id}/coupons/{coupon_id}/campaigns/{campaign_id}/coupon-codes/{coupon_code_id}/reactivate",
+              "DELETE /api/organizations/{organization_id}/coupons/{coupon_id}/campaigns/{campaign_id}/coupon-codes/{coupon_code_id}",
+              "GET /api/coupons/{coupon_id}/campaigns/{campaign_id}/coupon-codes/{coupon_code_id}/customers",
+              "POST /api/coupons/{coupon_id}/campaigns/{campaign_id}/coupon-codes/{coupon_code_id}/customers",
+              "PATCH /api/coupons/{coupon_id}/campaigns/{campaign_id}/coupon-codes/{coupon_code_id}/customers",
+              "DELETE /api/coupons/{coupon_id}/campaigns/{campaign_id}/coupon-codes/{coupon_code_id}/customers/{customer_id}"
+            ]
+          },
+          {
+            "group": "Customers",
+            "icon": "users",
+            "pages": [
+              "POST /api/organizations/{organization_id}/customers",
+              "PUT /api/organizations/{organization_id}/customers/upsert",
+              "GET /api/organizations/{organization_id}/customers",
+              "GET /api/organizations/{organization_id}/customers/{customer_id}",
+              "PATCH /api/organizations/{organization_id}/customers/{customer_id}",
+              "DELETE /api/organizations/{organization_id}/customers/{customer_id}"
+            ]
+          },
+          {
+            "group": "Items",
+            "icon": "box",
+            "pages": [
+              "POST /api/organizations/{organization_id}/items",
+              "PUT /api/organizations/{organization_id}/items/upsert",
+              "GET /api/organizations/{organization_id}/items",
+              "GET /api/organizations/{organization_id}/items/{item_id}",
+              "PATCH /api/organizations/{organization_id}/items/{item_id}",
+              "DELETE /api/organizations/{organization_id}/items/{item_id}"
+            ]
+          },
+          {
+            "group": "Offers",
+            "icon": "percent",
+            "pages": [
+              "GET /api/organizations/{organization_id}/offer",
+              "GET /api/organizations/{organization_id}/offers"
+            ]
+          },
+          {
+            "group": "Redemptions",
+            "icon": "receipt",
+            "pages": [
+              "POST /api/organizations/{organization_id}/coupon-codes/redeem",
+              "GET /api/organizations/{organization_id}/redemptions",
+              "GET /api/organizations/{organization_id}/coupons/{coupon_id}/campaigns/{campaign_id}/coupon-codes/{coupon_code_id}/redemptions"
+            ]
+          },
+          {
+            "group": "Reports",
+            "icon": "chart-bar",
+            "pages": [
+              "GET /api/organizations/{organization_id}/summary",
+              "GET /api/organizations/{organization_id}/items/summary",
+              "GET /api/organizations/{organization_id}/coupon_codes/summary",
+              "GET /api/organizations/{organization_id}/sales/summary",
+              "GET /api/organizations/{organization_id}/items/reports",
+              "GET /api/organizations/{organization_id}/customers/reports",
+              "GET /api/organizations/{organization_id}/redemptions/reports"
             ]
           }
         ]

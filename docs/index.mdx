@@ -1,71 +1,73 @@
 ---
-title: "Qpon: Self-Hosted Coupon Management for Startups"
+title: "Qpon: Open-Source Coupon Management Software"
 sidebarTitle: "Home"
-description: "Qpon is an open-source, self-hosted coupon platform. Create coupons, run campaigns, distribute codes, and track redemptions with a full REST API."
+description: "Qpon is open-source, self-hosted coupon software. Create coupons, run campaigns, issue coupon codes and track redemptions with a dashboard and a REST API."
 ---
 
-Qpon is a self-hosted coupon management platform built for startups and engineering teams who need full control over their promotional workflows. Built on NestJS, PostgreSQL, and Angular, Qpon gives you a REST API, a management dashboard, and a TypeScript client SDK — all deployable in minutes with Docker.
+Qpon is an open-source coupon management platform that you host yourself. You define discounts, group coupon codes into campaigns, and record each redemption from your checkout. It has a web dashboard, a REST API and a TypeScript client, and it stores all data in your own PostgreSQL database.
 
 <CardGroup cols={2}>
   <Card title="Quickstart" icon="rocket" href="/quickstart">
-    Deploy Qpon and make your first API call in under 5 minutes.
+    Start Qpon with Docker and create your first coupon code.
   </Card>
-  <Card title="Core Concepts" icon="book-open" href="/concepts/data-model">
-    Understand organizations, coupons, campaigns, and coupon codes.
+  <Card title="Data model" icon="book-open" href="/concepts/data-model">
+    See how organizations, coupons, campaigns and coupon codes connect.
   </Card>
-  <Card title="API Reference" icon="code" href="/api-reference/overview">
-    Explore all REST endpoints with request and response schemas.
+  <Card title="Redeem coupons at checkout" icon="cart-shopping" href="/guides/redeeming-coupons">
+    Check a code, apply the discount and record the redemption.
   </Card>
-  <Card title="Client SDK" icon="npm" href="/sdk/overview">
-    Use the type-safe TypeScript client to integrate Qpon in minutes.
+  <Card title="API reference" icon="code" href="/api-reference/overview">
+    See each endpoint with its request and response.
   </Card>
 </CardGroup>
 
-## What you can build
+## What you can do with Qpon
 
-Qpon handles the full lifecycle of promotional codes — from creation to redemption tracking. Typical use cases include:
-
-- **E-commerce promotions** — percentage or fixed-amount discounts tied to specific products
-- **SaaS trial offers** — private codes distributed to specific customers with per-customer redemption limits
-- **Marketing campaigns** — budgeted campaigns with start/end windows and exhaustion tracking
-- **Loyalty programs** — customer-specific codes with maximum redemption controls
+- **Run promotions**: give a percentage or a fixed amount off all products, or off the products that you select.
+- **Reward selected customers**: make a private code that only the customers on its list can redeem.
+- **Control the cost**: set a budget for a campaign, a maximum discount for a coupon, and redemption limits for a code.
+- **Serve many merchants**: keep the coupons, customers and users of each organization separate.
+- **Measure results**: see totals in the dashboard, or download redemptions and sales as CSV files.
 
 ## How it works
 
 <Steps>
   <Step title="Deploy Qpon">
-    Run Qpon with a single `docker compose up -d` command. Qpon bundles the API, frontend dashboard, and PostgreSQL database.
+    Run the API, the dashboard and PostgreSQL with [Docker Compose](/deployment).
   </Step>
   <Step title="Create an organization">
-    Use the setup wizard at `/setup` to create your super admin account and first organization. Everything in Qpon is scoped to an organization.
+    Open `/setup` to create the super admin. Then create your first [organization](/concepts/organizations).
   </Step>
-  <Step title="Build your coupon catalog">
-    Create coupons with discount rules, then organize them into campaigns with budgets and validity windows.
+  <Step title="Create a coupon and a campaign">
+    A [coupon](/concepts/coupons) sets the discount. A [campaign](/concepts/campaigns) groups the codes and can have a budget.
   </Step>
-  <Step title="Distribute and redeem">
-    Generate coupon codes (public or private), assign them to customers, and call the redeem endpoint from your checkout flow.
+  <Step title="Create codes and redeem them">
+    Give [coupon codes](/concepts/coupon-codes) to your customers. Your checkout [checks and redeems](/guides/redeeming-coupons) them through the API.
   </Step>
 </Steps>
 
-## Key features
+## Frequently asked questions
 
-<CardGroup cols={3}>
-  <Card title="Multi-tenant" icon="building">
-    Full multi-organization support with role-based access control across five roles.
-  </Card>
-  <Card title="Flexible discounts" icon="percent">
-    Percentage and fixed-amount discounts with optional maximum discount caps.
-  </Card>
-  <Card title="Campaign budgets" icon="chart-bar">
-    Set budgets on campaigns and track exhaustion in real time.
-  </Card>
-  <Card title="API key auth" icon="key">
-    Issue API keys for server-to-server integrations alongside JWT session auth.
-  </Card>
-  <Card title="TypeScript SDK" icon="square-js">
-    Auto-generated, Zod-validated client library published to npm.
-  </Card>
-  <Card title="CSV reports" icon="file-csv">
-    Export redemption, item, and customer reports as CSV files.
-  </Card>
-</CardGroup>
+### What is Qpon?
+
+Qpon is self-hosted software to create, distribute and redeem coupon codes. It includes a REST API, a web dashboard and a TypeScript client.
+
+### Is Qpon open source?
+
+Yes. Qpon is open source under the AGPL-3.0 licence. The source code is on [GitHub](https://github.com/org-quicko/qpon).
+
+### What do I need to run Qpon?
+
+You need Docker, or Node.js 22 and a PostgreSQL database. See [Deployment](/deployment).
+
+### Can one Qpon server manage more than one business?
+
+Yes. Each business is an [organization](/concepts/organizations) with its own coupons, customers, items, users and API key.
+
+### Does Qpon calculate the discount for me?
+
+Qpon returns the discount type, the value and the maximum discount. Your checkout calculates the amount and sends it when it [redeems the code](/guides/redeeming-coupons).
+
+### Can I use my own customer and product IDs?
+
+Yes. Set `external_id` when you [add customers and items](/guides/customers-and-items). The offer and redemption endpoints accept your IDs.

@@ -2,13 +2,13 @@
 
 **Qpon** is an open-source, self-hosted coupon framework for creating, managing, and validating coupons at scale. Built with **NestJS**, **PostgreSQL**, **TypeORM**, and **Angular**, Qpon is ideal for e-commerce, SaaS, and marketing teams seeking full control over their promotional workflows.
 
-🌐 [Visit Qpon Website](https://quicko.company/labs/qpon) | 📖 [Documentation](https://org-quicko.github.io/qpon)
+🌐 [Visit Qpon Website](https://quicko.company/labs/qpon) | 📖 [Documentation](https://org-quicko-qpon.mintlify.site)
 
 ## Features
 
 - 🧾 Create and manage coupons with custom rules and constraints
-- 🛍️ Associate coupons with products or categories
-- 🕒 Support start/end dates, usage limits, and redemption tracking
+- 🛍️ Apply coupons to all products or to selected products
+- 🕒 Support expiry dates, usage limits, campaign budgets, and redemption tracking
 - 🧑‍🤝‍🧑 Multi-organization support with role-based access control
 - 🔐 Secure API endpoints for managing and redeeming coupons
 - 🔗 Easily integrate Qpon into your systems using REST API endpoints
@@ -25,7 +25,7 @@
 
 ### 1. Prerequisites
 
-- Node.js (>= 20.x)
+- Node.js 22
 - Docker (for containerized deployment)
 - PostgreSQL (if not using Docker)
 
@@ -60,7 +60,7 @@ npm run start:dev
 ```sh
 cd frontend
 npm install --legacy-peer-deps
-ng serve
+npm run start
 ```
 
 ## First-time Setup: Super Admin & Organization
@@ -82,6 +82,7 @@ After starting the services, visit [http://localhost:3000/setup](http://localhos
 | DB_NAME      | Postgres database name, used to provision the `db` container in Docker Compose | qpon_db                  |
 | JWT_SECRET   | JWT signing secret                 | any-random-string        |
 | SALT_ROUNDS  | Bcrypt salt rounds for passwords   | 10                       |
+| REFRESH_MV_CRON | Cron expression for the refresh of summary data (defaults to every 30 seconds) | */30 * * * * * |
 
 These variables can be set in a `.env` file, in your shell, or directly in `docker-compose.yml`. The API only reads `DATABASE_URL` (and optionally `DB_SCHEMA`, `DB_SSL`, `DB_SSL_REJECT_UNAUTHORIZED`, `MIN_DB_POOL_SIZE`, `MAX_DB_POOL_SIZE`) to connect — `DB_USERNAME`/`DB_PASSWORD`/`DB_NAME` are used solely to provision the Postgres container when using Docker Compose; embed matching values in `DATABASE_URL` yourself.
 
@@ -98,6 +99,7 @@ These variables can be set in a `.env` file, in your shell, or directly in `dock
 qpon/
   api/        # NestJS backend API
   frontend/   # Angular frontend web app
+  docs/       # Documentation site (Mintlify) and OpenAPI spec
   lib/        # Shared TypeScript libraries (core, client, sheet-core)
   common/     # Shared resources (e.g., DB diagrams)
   resources/  # Global resources (e.g., Postman collections)
@@ -111,6 +113,7 @@ qpon/
 
 ## Resources
 
+- **OpenAPI Spec:** [docs/openapi.json](https://github.com/org-quicko/qpon/blob/main/docs/openapi.json)
 - **API Postman Collection:**[resources/json/org.quicko.qpon.postman_collection.json](https://github.com/org-quicko/qpon/blob/main/resources/json/org.quicko.qpon.postman_collection.json)
 - **ER Diagram:**
   [common/org-quicko-qpon.pgerd](https://github.com/org-quicko/qpon/blob/main/common/org-quicko-qpon.pgerd)
