@@ -138,6 +138,26 @@ describe('UserService (integration)', () => {
     });
   });
 
+  describe('fetchUsers', () => {
+    it('filters by email, not by name', async () => {
+      await service.createUser(
+        organization.organizationId,
+        createDto({ name: 'Asha', email: 'first@test.local' }),
+      );
+      await service.createUser(
+        organization.organizationId,
+        createDto({ name: 'first@test.local', email: 'second@test.local' }),
+      );
+
+      const result = JSON.stringify(
+        await service.fetchUsers({ email: 'FIRST@' }),
+      );
+
+      expect(result).toContain('Asha');
+      expect(result).not.toContain('second@test.local');
+    });
+  });
+
   describe('updateUser password change', () => {
     it('rejects an incorrect current password', async () => {
       const created = await service.createUser(

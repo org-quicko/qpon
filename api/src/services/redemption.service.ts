@@ -90,12 +90,14 @@ export class RedemptionsService {
 
         const customerId = await this.validateCustomer(
           manager,
+          organizationId,
           body.externalCustomerId,
           couponCode,
         );
 
         const itemId = await this.validateItem(
           manager,
+          organizationId,
           body.externalItemId,
           couponCode.coupon,
         );
@@ -293,11 +295,15 @@ export class RedemptionsService {
 
   private async validateCustomer(
     manager: EntityManager,
+    organizationId: string,
     externalCustomerId: string,
     couponCode: CouponCode,
   ) {
     const customer = await manager.findOne(Customer, {
-      where: { externalId: externalCustomerId },
+      where: {
+        externalId: externalCustomerId,
+        organization: { organizationId },
+      },
     });
 
     if (!customer) {
@@ -326,12 +332,14 @@ export class RedemptionsService {
 
   private async validateItem(
     manager: EntityManager,
+    organizationId: string,
     externalItemId: string,
     coupon: Coupon,
   ) {
     const item = await manager.findOne(Item, {
       where: {
         externalId: externalItemId,
+        organization: { organizationId },
       },
     });
 

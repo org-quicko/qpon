@@ -431,6 +431,19 @@ describe('tenant isolation across resources (e2e)', () => {
     });
   });
 
+  describe('client-sent identity headers', () => {
+    it('do not change what the signed-in user can do', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/organizations/${foreignOrg.organizationId}/coupons`)
+        .set(...auth)
+        .set({
+          api_key_id: 'any-value',
+          organization_id: foreignOrg.organizationId,
+        })
+        .expect(403);
+    });
+  });
+
   describe('a member of both organizations', () => {
     it('keeps access to each one', async () => {
       const dualMember = await createUserWithRole(dataSource, {

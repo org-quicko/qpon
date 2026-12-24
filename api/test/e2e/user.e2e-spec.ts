@@ -161,6 +161,24 @@ describe('organization users (e2e)', () => {
       );
     });
 
+    it('ignores the external_id parameter, which users do not have', async () => {
+      await createUserWithRole(dataSource, {
+        role: roleEnum.EDITOR,
+        organization,
+        email: 'member@example.com',
+      });
+
+      const response = await request(app.getHttpServer())
+        .get(usersUrl())
+        .query({ external_id: 'any-value' })
+        .set(...auth)
+        .expect(200);
+
+      expect(JSON.stringify(response.body.data)).toContain(
+        'member@example.com',
+      );
+    });
+
     it('never includes password hashes in the payload', async () => {
       await createUserWithRole(dataSource, {
         role: roleEnum.EDITOR,

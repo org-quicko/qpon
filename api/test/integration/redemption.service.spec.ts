@@ -187,6 +187,54 @@ describe('RedemptionsService (integration)', () => {
       ).rejects.toBeInstanceOf(NotFoundException);
     });
 
+    it.each(['customer', 'item'] as const)(
+      'refuses a %s that belongs to another organization',
+      async (foreign) => {
+        const setup = await createRedeemableSetup(dataSource, organization);
+        const other = await createRedeemableSetup(
+          dataSource,
+          await createOrganization(dataSource),
+        );
+        const used = { ...setup, [foreign]: other[foreign] };
+
+        await expect(
+          service.redeemCouponCode(
+            organization.organizationId,
+            dto({
+              code: setup.couponCode.code,
+              externalCustomerId: used.customer.externalId,
+              externalItemId: used.item.externalId,
+            }),
+          ),
+        ).rejects.toBeInstanceOf(NotFoundException);
+      },
+    );
+
+    it('uses its own customer and item when another organization has the same external ids', async () => {
+      const shared = { externalId: 'shared-id' };
+      const other = await createOrganization(dataSource);
+      await createCustomer(dataSource, other, shared);
+      await createItem(dataSource, other, shared);
+      const setup = await createRedeemableSetup(dataSource, organization);
+      const customer = await createCustomer(dataSource, organization, shared);
+      const item = await createItem(dataSource, organization, shared);
+
+      await service.redeemCouponCode(
+        organization.organizationId,
+        dto({
+          code: setup.couponCode.code,
+          externalCustomerId: shared.externalId,
+          externalItemId: shared.externalId,
+        }),
+      );
+
+      const [redemption] = await dataSource
+        .getRepository(Redemption)
+        .find({ relations: { customer: true, item: true } });
+      expect(redemption.customer.customerId).toBe(customer.customerId);
+      expect(redemption.item.itemId).toBe(item.itemId);
+    });
+
     it('stamps the redemption with the organization from the caller', async () => {
       const setup = await createRedeemableSetup(dataSource, organization);
 

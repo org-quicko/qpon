@@ -5,7 +5,12 @@ import { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
 import { createTestApp, seedSuperAdmin } from '../support/test-app';
 import { useIsolatedTransaction } from '../support/transaction';
-import { bearer, createUserWithRole } from '../support/auth';
+import {
+  apiKeyHeaders,
+  bearer,
+  createApiKeyCredentials,
+  createUserWithRole,
+} from '../support/auth';
 import {
   createCouponItem,
   createCustomer,
@@ -222,6 +227,56 @@ describe('redemptions (e2e)', () => {
           }),
         )
         .expect(201);
+    });
+  });
+
+  describe('permissions', () => {
+    const redeemAs = async (headers: Record<string, string>) => {
+      const setup = await createRedeemableSetup(dataSource, organization);
+
+      return request(app.getHttpServer())
+        .post(redeemUrl())
+        .set(headers)
+        .send(
+          body({
+            code: setup.couponCode.code,
+            external_customer_id: setup.customer.externalId,
+            external_item_id: setup.item.externalId,
+          }),
+        );
+    };
+
+    it.each([
+      [roleEnum.ADMIN, 201],
+      [roleEnum.EDITOR, 201],
+      [roleEnum.VIEWER, 403],
+      [roleEnum.REGULAR, 403],
+    ])('a member with the %s role gets %i', async (role, status) => {
+      const user = await createUserWithRole(dataSource, { role, organization });
+      const [name, value] = bearer(app, user);
+
+      const response = await redeemAs({ [name]: value });
+
+      expect(response.status).toBe(status);
+      expect(await dataSource.getRepository(Redemption).count()).toBe(
+        status === 201 ? 1 : 0,
+      );
+    });
+
+    it('refuses a member of another organization', async () => {
+      const user = await createUserWithRole(dataSource, {
+        role: roleEnum.ADMIN,
+        organization: await createOrganization(dataSource),
+      });
+      const [name, value] = bearer(app, user);
+
+      expect((await redeemAs({ [name]: value })).status).toBe(403);
+    });
+
+    it('accepts an API key of the organization', async () => {
+      const key = await createApiKeyCredentials(dataSource, organization);
+
+      expect((await redeemAs(apiKeyHeaders(key))).status).toBe(201);
     });
   });
 

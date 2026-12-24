@@ -125,6 +125,36 @@ describe('CouponService (unit)', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
+    it('rejects a percentage discount above 100', async () => {
+      await expect(
+        service.createCoupon(
+          'org-1',
+          createDto({
+            discountType: discountTypeEnum.PERCENTAGE,
+            discountValue: 100.5,
+          }),
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it.each([
+      [
+        'a percentage discount of exactly 100',
+        discountTypeEnum.PERCENTAGE,
+        100,
+      ],
+      ['a fixed discount above 100', discountTypeEnum.FIXED, 500],
+    ])('accepts %s', async (_name, discountType, discountValue) => {
+      couponRepository.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.createCoupon(
+          'org-1',
+          createDto({ discountType, discountValue }),
+        ),
+      ).resolves.toMatchObject({ discountValue });
+    });
+
     it('rejects a name already used in the organization', async () => {
       couponRepository.findOne.mockResolvedValue({ couponId: 'existing' });
 
