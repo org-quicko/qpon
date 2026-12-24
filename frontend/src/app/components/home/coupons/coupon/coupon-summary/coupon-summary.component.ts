@@ -1,4 +1,4 @@
-import { Component, inject, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, Input, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 import { CouponStore } from '../store/coupon.store';
 import { OrganizationStore } from '../../../../../store/organization.store';
@@ -21,7 +21,12 @@ export class CouponSummaryComponent implements OnInit {
   oraganizationStore = inject(OrganizationStore);
 
   isLoading = this.couponStore.couponStatistics.isLoading;
-  couponSummary = this.couponStore.couponStatistics.data;
+  // A new coupon has no summary until the API refreshes its views. The table is
+  // empty until then, and reading a row from it would throw.
+  couponSummary = computed(() => {
+    const table = this.couponStore.couponStatistics.data();
+    return table?.getRows().length ? table.getRow(0) : null;
+  });
   coupon = this.couponStore.coupon.data;
   organization = this.oraganizationStore.organizaiton;
   ngOnInit(): void {

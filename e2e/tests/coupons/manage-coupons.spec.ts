@@ -189,6 +189,24 @@ test.describe('Managing coupons', () => {
     await expect(page.getByRole('tab', { name: 'Campaigns' })).toBeVisible();
   });
 
+  test('a coupon page works before the coupon has a summary', async ({
+    page,
+    organization,
+    couponPage,
+    createCoupon,
+  }) => {
+    const coupon = await createCoupon({ itemConstraint: 'all' });
+    // The API answers 404 until it refreshes its views. Hold it in that state,
+    // so that the test does not depend on when the refresh runs.
+    await page.route('**/coupons/*/summary', (route) =>
+      route.fulfill({ status: 404, json: { code: 404, message: 'Not found' } }),
+    );
+    await couponPage.gotoEligibleItems(organization.organizationId, coupon.couponId);
+
+    await expect(page.getByText('Coupon is eligible on all items')).toBeVisible();
+    await expect(page.locator('mat-card', { hasText: 'Total redemptions' })).toContainText('0');
+  });
+
   test('admin deletes a coupon from its own page', async ({
     page,
     organization,
