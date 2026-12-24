@@ -56,6 +56,22 @@ describe('AuthGuard', () => {
     expect(request.headers).toMatchObject({ userId: 'user-1' });
   });
 
+  it('drops identity headers sent by the client', async () => {
+    jwtService.verifyAsync.mockResolvedValue({ sub: 'user-1' });
+    const context = createContext({
+      authorization: 'Bearer valid.token',
+      api_key_id: 'client-value',
+      organization_id: 'client-value',
+    });
+
+    await guard.canActivate(context);
+
+    const { headers } = context.switchToHttp().getRequest();
+    expect(headers).not.toHaveProperty('api_key_id');
+    expect(headers).not.toHaveProperty('organization_id');
+    expect(headers).toMatchObject({ userId: 'user-1' });
+  });
+
   it('denies when no token and no API key/secret are present', async () => {
     const context = createContext({});
 

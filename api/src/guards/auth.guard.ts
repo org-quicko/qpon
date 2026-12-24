@@ -34,6 +34,11 @@ export class AuthGuard implements CanActivate {
 
     const request = context.switchToHttp().getRequest();
 
+    // PermissionGuard trusts these headers, so only the guards may set them.
+    delete request.headers.api_key_id;
+    delete request.headers.organization_id;
+    delete request.headers.userId;
+
     const key: string = request.headers['x-api-key'] as string;
     const secret: string = request.headers['x-api-secret'] as string;
 
