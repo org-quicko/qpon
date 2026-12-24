@@ -1,171 +1,54 @@
 ---
-title: "Deploy Qpon with Docker Compose or Manual Server Setup"
+title: "Deploy Qpon with Docker or Node.js"
 sidebarTitle: "Deployment"
-description: "Run Qpon in production using Docker Compose or set up the NestJS API and Angular frontend manually. Covers all environment variables and database setup."
+description: "Run Qpon in production with Docker Compose, or run the API and dashboard from source. Includes all environment variables and database notes."
 ---
 
-Qpon supports two deployment paths: the recommended **Docker Compose** approach that bundles the app and database in a single command, or a **manual setup** for developers who want to run the API and frontend directly on their host machine.
+Docker Compose is the simplest way to run Qpon. You can also run the API and the dashboard from source, for example to develop Qpon.
 
 <Tabs>
+  <Tab title="Docker Compose">
+    The image [`labsatquicko/qpon`](https://hub.docker.com/r/labsatquicko/qpon) contains the API and the dashboard. The [Compose file](https://github.com/org-quicko/qpon/blob/main/docker-compose.yml) also starts a PostgreSQL 18 database.
 
-  <Tab title="Docker Compose (Recommended)">
+    <Steps>
+      <Step title="Download the Compose file">
+        ```bash
+        curl -LO https://github.com/org-quicko/qpon/raw/main/docker-compose.yml
+        ```
+      </Step>
+      <Step title="Create a .env file">
+        ```bash .env
+        DB_USERNAME=qpon_user
+        DB_PASSWORD=strongpassword
+        DB_NAME=qpon_db
+        DATABASE_URL=postgres://qpon_user:strongpassword@db:5432/qpon_db
+        JWT_SECRET=replace-with-a-long-random-secret
+        SALT_ROUNDS=10
+        ```
+      </Step>
+      <Step title="Start the services">
+        ```bash
+        docker compose up -d
+        docker compose ps
+        ```
 
-    ## Docker Compose
+        When the container starts, it applies the database migrations. Then it serves the dashboard and the API at `http://localhost:3000`.
+      </Step>
+    </Steps>
 
-    The official Docker image `labsatquicko/qpon:latest` is a multi-stage build that combines the compiled NestJS API and the pre-built Angular static files into a single Node 22 Alpine container. A separate `postgres:17` service is managed by Compose.
-
-    ### docker-compose.yml
-
-    ```yaml
-    services:
-      app:
-        image: labsatquicko/qpon:latest
-        container_name: qpon_app
-        ports:
-          - "3000:3000"
-        restart: unless-stopped
-        env_file:
-          - .env
-        environment:
-          - PORT=3000
-          - DB_PORT=5432
-          - DB_USERNAME=${DB_USERNAME}
-          - DB_PASSWORD=${DB_PASSWORD}
-          - DB_NAME=${DB_NAME}
-          - DB_HOST=${DB_HOST}
-          - JWT_SECRET=${JWT_SECRET}
-          - SALT_ROUNDS=${SALT_ROUNDS}
-          - NODE_ENV=production
-        depends_on:
-          - db
-        networks:
-          - qpon
-
-      db:
-        image: postgres:17
-        container_name: qpon_db
-        environment:
-          - POSTGRES_USER=${DB_USERNAME}
-          - POSTGRES_PASSWORD=${DB_PASSWORD}
-          - POSTGRES_DB=${DB_NAME}
-        volumes:
-          - postgres_data:/var/lib/postgresql/data
-        ports:
-          - "127.0.0.1:5432:5432"
-        restart: unless-stopped
-        networks:
-          - qpon
-        healthcheck:
-          test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_NAME}"]
-          interval: 10s
-          timeout: 5s
-          retries: 5
-
-    networks:
-      qpon:
-        driver: bridge
-
-    volumes:
-      postgres_data:
-    ```
-
-    The PostgreSQL port is bound to `127.0.0.1` by default — it is not exposed to the public network. If you need external access to Postgres (e.g. from a database GUI), change it to `0.0.0.0:5432:5432`.
-
-    ### Environment Variables
-
-    All variables are read from a `.env` file in the same directory as `docker-compose.yml`. Create the file before running Compose:
-
-    | Variable      | Description                                           | Example                        |
-    | ------------- | ----------------------------------------------------- | ------------------------------ |
-    | `DB_USERNAME` | PostgreSQL username                                   | `qpon_user`                    |
-    | `DB_PASSWORD` | PostgreSQL password                                   | `strongpassword`               |
-    | `DB_NAME`     | PostgreSQL database name                              | `qpon_db`                      |
-    | `DB_HOST`     | Hostname of the database service                      | `db` (use `db` for Docker)     |
-    | `JWT_SECRET`  | Secret key used to sign and verify JWT tokens         | `a-long-random-string`         |
-    | `SALT_ROUNDS` | Number of bcrypt rounds used to hash passwords        | `10`                           |
-    | `PORT`        | Port the NestJS app listens on (set in Compose)       | `3000`                         |
-    | `DB_PORT`     | PostgreSQL port (set in Compose)                      | `5432`                         |
-    | `NODE_ENV`    | Node environment (set in Compose)                     | `production`                   |
-
-    <Warning>
-      Set `JWT_SECRET` to a long, cryptographically random string in production. Anyone who obtains this value can forge valid authentication tokens and gain full access to your Qpon instance. Generate one with `openssl rand -hex 64` and never commit it to source control.
-    </Warning>
-
-    ### Steps
-
-    **1. Download the Compose file:**
-
-    ```bash
-    curl -LO https://github.com/org-quicko/qpon/raw/main/docker-compose.yml
-    ```
-
-    **2. Create your `.env` file:**
-
-    ```bash
-    # .env
-    DB_USERNAME=qpon_user
-    DB_PASSWORD=strongpassword
-    DB_NAME=qpon_db
-    DB_HOST=db
-    JWT_SECRET=replace-with-a-long-random-secret
-    SALT_ROUNDS=10
-    ```
-
-    **3. Start the services:**
-
-    ```bash
-    docker compose up -d
-    ```
-
-    Docker Compose will:
-    - Pull `labsatquicko/qpon:latest` and `postgres:17`
-    - Start the database and wait for its healthcheck to pass
-    - Run database migrations automatically on container startup
-    - Serve the application on **http://localhost:3000**
-
-    **4. Verify the deployment:**
-
-    ```bash
-    docker compose ps        # both services should show "running"
-    docker compose logs app  # check for NestJS bootstrap output
-    ```
-
+    The database port is open only on `127.0.0.1`. To use your own PostgreSQL server, set `DATABASE_URL` to its address and remove the `db` service.
   </Tab>
 
-  <Tab title="Manual Setup">
+  <Tab title="From source">
+    You need Node.js 22 and a PostgreSQL database.
 
-    ## Manual Setup
+    **API.** Create `api/.env`:
 
-    Use this approach when you want to run the backend and frontend directly on your host machine — for example, during active development or when deploying to a server without Docker.
-
-    ### Prerequisites
-
-    - **Node.js** 20.x or later
-    - **PostgreSQL** 14 or later (running and accessible)
-    - **Angular CLI** — install globally with `npm install -g @angular/cli`
-
-    ### Environment Variables
-
-    Create a `.env` file inside the `api/` directory with your database and JWT configuration:
-
-    ```bash
-    # api/.env
-    DB_USERNAME=qpon_user
-    DB_PASSWORD=strongpassword
-    DB_NAME=qpon_db
-    DB_HOST=localhost
-    DB_PORT=5432
+    ```bash api/.env
+    DATABASE_URL=postgres://qpon_user:strongpassword@localhost:5432/qpon_db
     JWT_SECRET=replace-with-a-long-random-secret
     SALT_ROUNDS=10
-    PORT=3000
-    NODE_ENV=development
     ```
-
-    <Warning>
-      Set `JWT_SECRET` to a long, cryptographically random string in production. Generate one with `openssl rand -hex 64` and never commit it to source control.
-    </Warning>
-
-    ### Backend (NestJS API)
 
     ```bash
     cd api
@@ -173,56 +56,59 @@ Qpon supports two deployment paths: the recommended **Docker Compose** approach 
     npm run start:dev
     ```
 
-    - `npm run start:dev` starts NestJS in watch mode (auto-restarts on file changes).
-    - For production, build first and then run the compiled output:
+    The API listens at `http://localhost:3000/api`.
 
-      ```bash
-      npm run build
-      npm run start:prod
-      ```
-
-    - **Schema synchronization:** when `NODE_ENV` is not `production`, TypeORM automatically synchronizes the database schema on startup (`synchronize: true`). No manual migration step is needed for local development. In production, set `NODE_ENV=production` and use the `db:migration-run` npm script (or rely on the Docker image's `db-migrate.sh` entrypoint) to apply migrations.
-    - The API will be available at `http://localhost:3000/api`.
-
-    ### Frontend (Angular)
+    **Dashboard.** In a second terminal:
 
     ```bash
     cd frontend
     npm install --legacy-peer-deps
-    ng serve
+    npm run start
     ```
 
-    - The `--legacy-peer-deps` flag is required to resolve peer dependency conflicts in the current Angular version.
-    - The Angular dev server starts on `http://localhost:4200` by default and proxies API requests to the NestJS backend.
-    - For a production build that can be served as static files:
+    The dashboard opens at `http://localhost:4200` and calls the API at `http://localhost:3000/api`.
 
-      ```bash
-      npm run build
-      ```
-
-      Output is written to `dist/frontend/browser/`. Serve it with any static file server or configure NestJS to serve it directly (as the Docker image does).
-
+    <Note>
+      If `NODE_ENV` is not `production`, the API changes the database tables to match the code when it starts. In production, set `NODE_ENV=production` and apply the migrations with `npm run db:migration-run`.
+    </Note>
   </Tab>
-
 </Tabs>
 
-## First-Time Setup
+## Environment variables
 
-Regardless of the deployment method, the first time you start Qpon you must create a super admin account and an initial organization before using the API or dashboard.
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | Yes | | PostgreSQL connection string |
+| `JWT_SECRET` | Yes | | Secret that signs the login tokens |
+| `SALT_ROUNDS` | Yes | | Number of bcrypt rounds for passwords, for example `10` |
+| `PORT` | No | `3000` | Port of the API |
+| `NODE_ENV` | No | | Set to `production` to use migrations. The Compose file sets it |
+| `DB_SCHEMA` | No | `public` | PostgreSQL schema for the tables |
+| `DB_SSL` | No | `false` | Set to `true` to connect to the database with TLS |
+| `DB_SSL_REJECT_UNAUTHORIZED` | No | `false` | Set to `true` to verify the certificate of the database server |
+| `MIN_DB_POOL_SIZE` | No | `0` | Minimum number of database connections |
+| `MAX_DB_POOL_SIZE` | No | `5` | Maximum number of database connections |
+| `REFRESH_MV_CRON` | No | Every 30 seconds | Cron expression that sets how often Qpon refreshes the [summary data](/guides/reports) |
 
-Visit:
+The Compose file also uses `DB_USERNAME`, `DB_PASSWORD` and `DB_NAME` to create the database container. The API does not read them.
 
-```
-http://localhost:3000/setup
-```
+<Warning>
+  Use a long, random `JWT_SECRET`, for example from `openssl rand -hex 64`. A person who has this secret can make a valid token for any user.
+</Warning>
 
-The setup page is only shown when no super admin exists. Complete the form to create:
+### Database notes
 
-1. **Super Admin** — the root user account with full platform access.
-2. **Organization** — the top-level container for all coupons, campaigns, and members.
+- If you set `DB_SCHEMA`, create the schema before you start Qpon. PostgreSQL does not create it, and the tables go to `public` if it is missing.
+- Most managed PostgreSQL services, such as Amazon RDS, need `DB_SSL=true`.
+- If you set `DB_SSL_REJECT_UNAUTHORIZED=true`, Node.js must trust the certificate authority of the database server.
 
-Once submitted, the setup route is disabled and you'll be redirected to the login screen. Use the credentials you created to log in and obtain a JWT for API access.
+## First-time setup
 
-<Note>
-  If the setup page is not accessible, check that the application started successfully with `docker compose logs app` (Docker) or by inspecting your terminal output (manual). The NestJS logger prints a direct link to `localhost:3000/setup` if no super admin is detected on startup.
-</Note>
+Open `/setup` on your server, for example `http://localhost:3000/setup`. Create the super admin, log in, and create your first [organization](/concepts/organizations). You can create only one super admin on this page.
+
+If the page does not open, read the logs with `docker compose logs app`.
+
+## Next steps
+
+- [Quickstart](/quickstart): create a coupon code through the API.
+- [Authentication](/guides/authentication): create an API key for your backend.

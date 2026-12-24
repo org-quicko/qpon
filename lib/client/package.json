@@ -8,7 +8,7 @@
   "types": "dist/types/index.d.ts",
   "type": "module",
   "scripts": {
-    "generate": "npx --prefix ../../../company-quicko/common/nodejs/lib/company-quicko-api-client-generator tsx ../../../company-quicko/common/nodejs/lib/company-quicko-api-client-generator/src/index.ts ../../resources/openapi.json -o ./src --typesafe none --generate-tests",
+    "generate": "npx --prefix ../../../company-quicko/common/nodejs/lib/company-quicko-api-client-generator tsx ../../../company-quicko/common/nodejs/lib/company-quicko-api-client-generator/src/index.ts ../../docs/openapi.json -o ./src --typesafe none --generate-tests",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

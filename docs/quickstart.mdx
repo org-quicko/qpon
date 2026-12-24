@@ -1,171 +1,137 @@
 ---
-title: "Quickstart: Deploy Qpon and Create Your First Coupon"
+title: "Quickstart: Create Your First Coupon Code"
 sidebarTitle: "Quickstart"
-description: "Deploy Qpon with Docker Compose, complete first-time setup, authenticate, and make your first coupon creation API call in under 5 minutes."
+description: "Start Qpon with Docker Compose, create the super admin, log in to the API, and create a coupon, a campaign and a coupon code."
 ---
 
-This guide walks you from zero to a running Qpon instance with a coupon created via the REST API. You'll need about five minutes and a machine with Docker installed.
-
-<Note>
-  All authenticated Qpon API endpoints require a valid JWT in the `Authorization` header. Use the format `Authorization: Bearer <token>` on every request after login.
-</Note>
+In this guide, you start Qpon on your computer and create a coupon code through the API. You need Docker with Compose v2 (`docker compose version`).
 
 <Steps>
-
-  <Step title="Prerequisites">
-    Ensure the following are installed before you begin:
-
-    | Requirement | Minimum version | Notes |
-    | ----------- | --------------- | ----- |
-    | **Node.js** | 20.x            | Required only for manual setup or SDK use — not needed for Docker |
-    | **Docker**  | 24.x+           | Includes Docker Compose v2 (`docker compose`) |
-
-    Verify your Docker installation:
-
+  <Step title="Download the Compose file">
     ```bash
-    docker --version
-    docker compose version
+    curl -LO https://github.com/org-quicko/qpon/raw/main/docker-compose.yml
     ```
   </Step>
 
-  <Step title="Download and start Qpon with Docker Compose">
-    Pull the official `docker-compose.yml` from the Qpon repository, then spin up the application and its PostgreSQL database in the background:
+  <Step title="Create a .env file">
+    Create the file in the same directory:
 
-    ```bash
-    # Download the compose file
-    curl -LO https://github.com/org-quicko/qpon/raw/main/docker-compose.yml
-    ```
-
-    Before starting, create a `.env` file in the same directory with your environment values:
-
-    ```bash
-    # .env
+    ```bash .env
     DB_USERNAME=qpon_user
     DB_PASSWORD=strongpassword
     DB_NAME=qpon_db
-    DB_HOST=db
+    DATABASE_URL=postgres://qpon_user:strongpassword@db:5432/qpon_db
     JWT_SECRET=replace-with-a-long-random-secret
     SALT_ROUNDS=10
     ```
 
-    Now bring the services up:
+    The first three values create the database container. The API connects with `DATABASE_URL`, so use the same user, password and database name there. See all [environment variables](/deployment#environment-variables).
+  </Step>
 
+  <Step title="Start Qpon">
     ```bash
     docker compose up -d
-    ```
-
-    Docker will pull `labsatquicko/qpon:latest` and `postgres:17`, run database migrations automatically, and start the app on **port 3000**. You can tail the logs to confirm everything started cleanly:
-
-    ```bash
     docker compose logs -f app
     ```
 
-    Once you see the NestJS bootstrap message, the API is ready.
+    The app creates its database tables and then listens on port 3000.
   </Step>
 
-  <Step title="Complete first-time setup">
-    Open your browser and navigate to:
+  <Step title="Create the super admin and an organization">
+    Open [http://localhost:3000/setup](http://localhost:3000/setup) and create the super admin. Log in, and create your first organization.
 
-    ```
-    http://localhost:3000/setup
-    ```
-
-    The setup wizard will guide you through creating:
-
-    1. **Super Admin account** — the root administrator user with access to all organizations.
-    2. **First organization** — every coupon and campaign in Qpon belongs to an organization. Give it a name that matches your brand or project.
-
-    Once setup is complete you'll be redirected to the dashboard login screen. You'll use the super admin credentials in the next step.
-  </Step>
-
-  <Step title="Obtain a JWT token">
-    All write operations on the Qpon API require a JWT bearer token. Obtain one by posting your credentials to the login endpoint:
+    The dashboard address contains the organization ID: `http://localhost:3000/<organization_id>/home/dashboard`. Save it for the next steps:
 
     ```bash
-    curl -s -X POST http://localhost:3000/api/users/login \
+    export ORG="<organization_id>"
+    ```
+  </Step>
+
+  <Step title="Log in to the API">
+    ```bash
+    curl -X POST http://localhost:3000/api/users/login \
       -H "Content-Type: application/json" \
-      -d '{
-        "email": "admin@example.com",
-        "password": "yourpassword"
-      }'
+      -d '{ "email": "maya@example.com", "password": "your-password" }'
     ```
 
-    A successful response returns a token:
-
-    ```json
+    ```json Response
     {
+      "code": 201,
+      "message": "Successfully logged in user",
       "data": {
-        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
       }
     }
     ```
 
-    Export it for use in subsequent requests:
-
     ```bash
-    export TOKEN="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+    export TOKEN="<access_token>"
     ```
 
-    <Note>
-      Tokens are signed using the `JWT_SECRET` you set in your `.env` file. Keep that secret safe and rotate it if it is ever exposed. Use `Authorization: Bearer <token>` on all authenticated endpoints.
-    </Note>
+    The token expires after one day.
   </Step>
 
-  <Step title="Create your first coupon">
-    With your token and organization ID in hand (visible in the dashboard URL after setup, e.g. `http://localhost:3000/organizations/<organization_id>`), create a coupon:
+  <Step title="Create a coupon">
+    A coupon is the discount rule. This one gives 20% off every item:
 
     ```bash
-    curl -s -X POST \
-      http://localhost:3000/api/organizations/{organization_id}/coupons \
-      -H "Content-Type: application/json" \
+    curl -X POST http://localhost:3000/api/organizations/$ORG/coupons \
       -H "Authorization: Bearer $TOKEN" \
+      -H "Content-Type: application/json" \
       -d '{
         "@entity": "org.quicko.qpon.coupon",
-        "name": "Summer Sale",
+        "name": "20% off",
         "discount_type": "percentage",
         "discount_value": 20,
         "item_constraint": "all"
       }'
     ```
 
-    **Request body fields:**
+    Copy `data.coupon_id` from the response:
 
-    | Field             | Type     | Description                                                           |
-    | ----------------- | -------- | --------------------------------------------------------------------- |
-    | `@entity`         | `string` | Entity namespace — always `org.quicko.qpon.coupon` for coupons        |
-    | `name`            | `string` | A human-readable name for the coupon                                  |
-    | `discount_type`   | `string` | `"percentage"` for a percent-off discount, `"fixed"` for a flat amount|
-    | `discount_value`  | `number` | The magnitude of the discount (e.g. `20` = 20% off)                  |
-    | `item_constraint` | `string` | `"all"` to apply to every item; can also target specific categories or products |
+    ```bash
+    export COUPON="<coupon_id>"
+    ```
   </Step>
 
-  <Step title="Review the success response">
-    On success, the API returns the newly created coupon with its assigned ID and metadata:
-
-    ```json
-    {
-      "data": {
-        "@entity": "org.quicko.qpon.coupon",
-        "id": "c1a2b3d4-e5f6-7890-abcd-ef1234567890",
-        "name": "Summer Sale",
-        "discount_type": "percentage",
-        "discount_value": 20,
-        "item_constraint": "all",
-        "status": "active",
-        "created_at": "2025-01-15T10:30:00.000Z",
-        "updated_at": "2025-01-15T10:30:00.000Z"
-      }
-    }
+  <Step title="Create a campaign">
+    ```bash
+    curl -X POST http://localhost:3000/api/organizations/$ORG/coupons/$COUPON/campaigns \
+      -H "Authorization: Bearer $TOKEN" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "@entity": "org.quicko.qpon.campaign",
+        "name": "Spring launch"
+      }'
     ```
 
-    Save the `id` — you'll use it when creating coupon codes, attaching the coupon to a campaign, or querying redemptions. You can also view and manage the coupon from the Qpon dashboard at `http://localhost:3000`.
+    Copy `data.campaign_id` from the response:
+
+    ```bash
+    export CAMPAIGN="<campaign_id>"
+    ```
   </Step>
 
+  <Step title="Create a coupon code">
+    ```bash
+    curl -X POST http://localhost:3000/api/organizations/$ORG/coupons/$COUPON/campaigns/$CAMPAIGN/coupon-codes \
+      -H "Authorization: Bearer $TOKEN" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "@entity": "org.quicko.qpon.coupon_code",
+        "code": "SPRING20",
+        "customer_constraint": "all",
+        "visibility": "public",
+        "duration_type": "forever"
+      }'
+    ```
+
+    The code `SPRING20` is now active. You can also see it in the dashboard.
+  </Step>
 </Steps>
 
-## Next Steps
+## Next steps
 
-- **Create coupon codes** — Generate shareable codes tied to your new coupon via `POST /api/organizations/{organization_id}/coupons/{coupon_id}/coupon-codes`.
-- **Build a campaign** — Group coupons under a campaign with a budget and date range via `POST /api/organizations/{organization_id}/campaigns`.
-- **Track redemptions** — Query redemption history via `GET /api/organizations/{organization_id}/coupons/{coupon_id}/redemptions`.
-- **Explore the API reference** — See the [full API reference](/api-reference) for all available endpoints.
+- [Add customers and items](/guides/customers-and-items), so that customers can redeem codes.
+- [Redeem coupons at checkout](/guides/redeeming-coupons).
+- [Create an API key](/guides/authentication) for your backend.
