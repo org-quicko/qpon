@@ -163,8 +163,11 @@ test.describe('The dashboard', () => {
     await redeem(couponCode, { customer, item }, { baseOrderValue: 5000, discount: 500 });
 
     await dashboardPage.goto(organization.organizationId);
-    // Every figure comes from a summary the API refreshes on a timer.
-    await dashboardPage.reloadUntilRow(couponCode.code);
+    // The figures come from a summary the API refreshes on a timer, and the list
+    // does not. So wait for the figures; the list is there by then.
+    await dashboardPage.reloadUntilVisible(
+      dashboardPage.figure('Total redemptions').filter({ hasText: '1' }),
+    );
 
     const redemption = dashboardPage.row(couponCode.code);
     await expect(redemption).toContainText(customer.name);
