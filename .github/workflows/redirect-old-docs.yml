@@ -1,0 +1,37 @@
+name: Redirect old docs site
+
+# The docs are now on Mintlify, which deploys docs/ itself. This workflow
+# replaces the old GitHub Pages site with redirects to the new pages.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'docs/openapi.json'
+      - '.github/scripts/build-docs-redirects.mjs'
+      - '.github/workflows/redirect-old-docs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node .github/scripts/build-docs-redirects.mjs redirects
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: redirects
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
