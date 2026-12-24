@@ -96,7 +96,6 @@ export class UserController {
   @Get('/organizations/:organization_id/users')
   async fetchUsersOfAnOrganization(
     @Param('organization_id') organizationId: string,
-    @Query('external_id') externalId?: string,
     @Query('take') take?: number,
     @Query('skip') skip?: number,
   ) {
@@ -105,7 +104,6 @@ export class UserController {
     const result = await this.userService.fetchUsersOfAnOrganization(
       organizationId,
       {
-        externalId,
         skip,
         take,
       },

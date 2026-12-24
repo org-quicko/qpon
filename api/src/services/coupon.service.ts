@@ -24,6 +24,7 @@ import {
   itemConstraintEnum,
   sortOrderEnum,
   statusEnum,
+  discountTypeEnum,
 } from '../enums';
 import { CouponConverter } from '../converters/coupon.converter';
 import { Campaign } from '../entities/campaign.entity';
@@ -58,6 +59,15 @@ export class CouponService {
         if (body.discountType && body.discountValue <= 0) {
           throw new BadRequestException(
             'Discount value must be greater than 0',
+          );
+        }
+
+        if (
+          body.discountType === discountTypeEnum.PERCENTAGE &&
+          body.discountValue > 100
+        ) {
+          throw new BadRequestException(
+            'Percentage discount must not be greater than 100',
           );
         }
 

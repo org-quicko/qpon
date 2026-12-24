@@ -125,7 +125,7 @@ export class UserService {
   ) {
     this.logger.info('START: fetchUsersOfAnOrganization service');
     try {
-      const { skip = 0, take = 10, externalId, ...rest } = queryOptions;
+      const { skip = 0, take = 10, ...rest } = queryOptions;
 
       const whereOptions: any = {
         ...rest,
@@ -134,10 +134,6 @@ export class UserService {
           role: Not(roleEnum.SUPER_ADMIN),
         },
       };
-
-      if (externalId) {
-        whereOptions.externalId = externalId;
-      }
 
       const [users, count] = await this.userRepository.findAndCount({
         relations: {
@@ -198,7 +194,7 @@ export class UserService {
       const [users, count] = await this.userRepository.findAndCount({
         where: {
           role: Not(roleEnum.SUPER_ADMIN),
-          ...(emailFilter && { name: ILike(`%${emailFilter}%`) }),
+          ...(emailFilter && { email: ILike(`%${emailFilter}%`) }),
         },
         skip,
         take,
